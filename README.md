@@ -1,4 +1,3 @@
-```markdown
 # 🚀 EdgeTunnel Auto-Deploy Telegram Bot
 
 یک ربات تلگرامی نوشته شده با **Golang** برای استقرار خودکار و بی‌دردسر پروژه [EdgeTunnel](https://github.com/cmliu/edgetunnel) (VLESS/Trojan) روی ورکرها (Workers) و KV کلودفلر.
