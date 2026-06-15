@@ -16,7 +16,6 @@ import (
 	"time"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
-	"github.com/joho/godotenv"
 )
 
 const (
@@ -33,7 +32,6 @@ var (
 	userSessions = make(map[int64]*UserSession)
 	BotToken     = "YOUR_TELEGRAM_BOT_TOKEN"
 
-	// تعریف دکمه‌های رابط کاربری
 	mainMenu = tgbotapi.NewReplyKeyboard(
 		tgbotapi.NewKeyboardButtonRow(
 			tgbotapi.NewKeyboardButton("🚀 استقرار ورکر جدید (Deploy)"),
@@ -47,11 +45,6 @@ var (
 )
 
 func main() {
-	err := godotenv.Load()
-	if err != nil {
-		log.Fatal("Error loading .env file")
-	}
-
 	if os.Getenv("BOT_TOKEN") != "" {
 		BotToken = os.Getenv("BOT_TOKEN")
 	}
@@ -88,7 +81,6 @@ func handleUpdate(bot *tgbotapi.BotAPI, msg *tgbotapi.Message) {
 	}
 	sessionMutex.Unlock()
 
-	// پردازش دکمه انصراف
 	if msg.Text == "❌ انصراف از عملیات" || msg.Command() == "cancel" {
 		log.Printf("[User: %s | ID: %d] Operation cancelled by user.", username, chatID)
 		sessionMutex.Lock()
@@ -101,7 +93,6 @@ func handleUpdate(bot *tgbotapi.BotAPI, msg *tgbotapi.Message) {
 		return
 	}
 
-	// پردازش دستورات و دکمه اصلی استقرار
 	if msg.Text == "🚀 استقرار ورکر جدید (Deploy)" || msg.Command() == "deploy" || msg.Command() == "start" {
 		log.Printf("[User: %s | ID: %d] Triggered Deploy/Start menu.", username, chatID)
 		sessionMutex.Lock()
@@ -114,12 +105,11 @@ func handleUpdate(bot *tgbotapi.BotAPI, msg *tgbotapi.Message) {
 
 		reply := tgbotapi.NewMessage(chatID, guideText)
 		reply.ParseMode = "Markdown"
-		reply.ReplyMarkup = cancelMenu // نمایش دکمه انصراف در این مرحله
+		reply.ReplyMarkup = cancelMenu
 		bot.Send(reply)
 		return
 	}
 
-	// مدیریت وضعیت کاربر هنگام دریافت توکن
 	sessionMutex.Lock()
 	currentState := session.State
 	sessionMutex.Unlock()
@@ -139,7 +129,7 @@ func handleUpdate(bot *tgbotapi.BotAPI, msg *tgbotapi.Message) {
 		sessionMutex.Unlock()
 
 		reply := tgbotapi.NewMessage(chatID, "✅ توکن دریافت شد. فرآیند استقرار در سرور آغاز شد... ⏳")
-		reply.ReplyMarkup = mainMenu // بازگرداندن کیبورد اصلی
+		reply.ReplyMarkup = mainMenu
 		bot.Send(reply)
 
 		go startDeployment(bot, chatID, username, apiToken)
@@ -155,7 +145,6 @@ func startDeployment(bot *tgbotapi.BotAPI, chatID int64, username string, apiTok
 		return
 	}
 
-	// تابع دوگانه برای ثبت لاگ در سرور (انگلیسی) و آپدیت پیام در تلگرام (فارسی)
 	updateLog := func(persianStatus string, englishLog string) {
 		log.Printf("[Worker | User: %s] %s", username, englishLog)
 
@@ -167,7 +156,6 @@ func startDeployment(bot *tgbotapi.BotAPI, chatID int64, username string, apiTok
 		}
 	}
 
-	// ۱. ساخت پوشه موقت
 	tmpDir, err := os.MkdirTemp("", "edgetunnel-*")
 	if err != nil {
 		updateLog(
@@ -178,7 +166,6 @@ func startDeployment(bot *tgbotapi.BotAPI, chatID int64, username string, apiTok
 	}
 	defer os.RemoveAll(tmpDir)
 
-	// ۲. دانلود سورس کد
 	updateLog(
 		"⏳ [2/6] در حال دریافت کدهای `_worker.js` از مخزن گیت‌هاب...",
 		"Step [2/6]: Downloading _worker.js from GitHub...",
@@ -206,13 +193,11 @@ func startDeployment(bot *tgbotapi.BotAPI, chatID int64, username string, apiTok
 	io.Copy(outFile, resp.Body)
 	outFile.Close()
 
-	// تولید مقادیر یکتا
 	timestamp := time.Now().Unix()
 	adminPassword := generateRandomPassword(16)
 	workerName := fmt.Sprintf("edgetunnel-%d", timestamp)
 	uniqueKVTitle := fmt.Sprintf("KV_%d", timestamp)
 
-	// ۳. ساخت KV Namespace
 	updateLog(
 		"⏳ [3/6] در حال ارتباط با کلودفلر جهت ساخت فضای ذخیره‌سازی ابری...",
 		fmt.Sprintf("Step [3/6]: Creating unique KV Namespace '%s' in Cloudflare...", uniqueKVTitle),
@@ -251,13 +236,11 @@ func startDeployment(bot *tgbotapi.BotAPI, chatID int64, username string, apiTok
 	kvID := matches[1]
 	log.Printf("[Worker | User: %s] Success: Extracted KV ID: %s", username, kvID)
 
-	// ۴. ساخت پیکربندی (Wrangler.toml)
 	updateLog(
 		"⏳ [4/6] در حال ایجاد پیکربندی ساختاریافته (wrangler.toml)...",
 		"Step [4/6]: Generating configuration file (wrangler.toml)...",
 	)
 
-	// توجه: نام binding همچنان "KV" می‌ماند تا کد worker.js بدون مشکل کار کند
 	tomlContent := fmt.Sprintf(`name = "%s"
 main = "_worker.js"
 compatibility_date = "%s"
@@ -279,7 +262,6 @@ id = "%s"
 		return
 	}
 
-	// ۵. دیپلوی ورکر
 	updateLog(
 		"⏳ [5/6] در حال استقرار نهایی ورکر روی کلودفلر (لطفاً صبور باشید)...",
 		fmt.Sprintf("Step [5/6]: Deploying worker '%s' to Cloudflare network...", workerName),
@@ -307,7 +289,6 @@ id = "%s"
 		workerURLMatches = fmt.Sprintf("https://%s.workers.dev", workerName)
 	}
 
-	// ۶. تکمیل فرآیند
 	successPersianText := fmt.Sprintf("🎉 **پروژه EdgeTunnel با موفقیت مستقر شد!**\n\n"+
 		"🌐 **لینک ورکر شما:**\n`%s`\n\n"+
 		"🔐 **رمز عبور پنل ادمین (ADMIN):**\n`%s`\n\n"+

@@ -20,6 +20,5 @@ RUN apk --no-cache add ca-certificates
 RUN npm install -g wrangler
 
 COPY --from=builder /app/edgebuilder .
-ENV BOT_TOKEN=""
 
 CMD ["./edgebuilder"]
