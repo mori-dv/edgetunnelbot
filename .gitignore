@@ -1,0 +1,21 @@
+# Binaries
+edgebuilder
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, built with go test -c
+*.test
+
+# Output of the go coverage tool
+*.out
+
+# Env files
+.env
+
+# IDEs
+.idea/
+.vscode/
+
